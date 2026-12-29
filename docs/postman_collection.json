@@ -69,6 +69,18 @@
       }
     },
     {
+      "name": "7/8 - Agendar videoconferência de pedido (AR Única)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/suri/agendar",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"numeroPedido\": \"12345\",\n  \"horarioEscolhido\": \"16/09 (Quarta) 09:00\",\n  \"cliente\": { \"cpf\": \"52998224725\" }\n}"
+        }
+      }
+    },
+    {
       "name": "3 - Consultar cliente (CNPJ)",
       "request": {
         "method": "POST",

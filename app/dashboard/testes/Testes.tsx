@@ -87,11 +87,12 @@ const TESTES: Teste[] = [
     titulo: "Criar agendamento",
     etapa: "Etapas 7–8",
     descricao:
-      "Cria o agendamento no GFSIS. Se o cliente já tem o mesmo agendamento, devolve JA_AGENDADO sem duplicar. Dica: rode “Consultar horários” e clique em “Usar no agendamento” para preencher data e horário.",
+      "Cria o agendamento no GFSIS. Com numeroPedido (já enviado para a AR Única), usa a triagem e a mesma chamada reagenda; vazio, usa o agendamento comum. Dica: rode “Consultar horários” e clique em “Usar no agendamento” para preencher data e horário.",
     grava: "Cria um agendamento REAL na agenda do GFSIS. Cancele depois pelo próprio GFSIS.",
     exemplo: (cpf) => ({
       data: "dd/mm/aaaa",
       horario: "09:00",
+      numeroPedido: "",
       cliente: { cpf },
       videoconferencia: true,
       observacao: "Teste pelo painel (pode cancelar)",

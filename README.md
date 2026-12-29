@@ -54,7 +54,7 @@ Vercel Cron ──Bearer CRON_SECRET──▶ /api/cron/cleanup (apaga erros > 9
 
 - **Orçamento de tempo (`SURI_TIMEOUT_MS`, padrão 10s).** Toda chamada externa usa o tempo que resta. Retries só acontecem se ainda houver orçamento. Se o tempo acabar, a resposta é `GFSIS_INDISPONIVEL`.
 - **Token do GFSIS em memória.** É renovado 5 min antes de expirar. Autenticações concorrentes são deduplicadas. Num 401, a API reautentica uma vez.
-- **`POST /Agendamento` nunca é repetido.** Depois de um timeout ou 5xx, a API consulta `GET /ConsultaAgendamentoCliente` para saber se o agendamento foi criado.
+- **`POST /Agendamento` nunca é repetido.** Depois de um timeout ou 5xx, a API consulta `GET /ConsultaAgendamentoCliente` para saber se o agendamento foi criado. O mesmo vale para `POST /AgendamentoTriagem`, usado quando `/agendar` recebe `numeroPedido` (pedido já na AR Única; a mesma chamada reagenda).
 - **Idempotência sem banco.** Antes de criar, a API verifica se o próximo agendamento do cliente já tem a mesma data e horário. Se tiver, responde `JA_AGENDADO`.
 - **Fuso horário.** "Hoje", dia da semana e "horário já passou" são sempre calculados no fuso configurado no painel (padrão `America/Fortaleza`). A Vercel roda em UTC.
 
@@ -86,7 +86,7 @@ Todas as rotas da Suri são `POST` com JSON, header `x-api-key` e prefixo `/api/
 | `POST /api/suri/cliente/consultar` | 3 | `{documento}` (CPF ou CNPJ; também aceita `cpf` ou `cnpj`) → `encontrado`, `tipoDocumento`, `primeiroNome`, `emailMascarado`, `telefoneMascarado`, `cadastroCompleto`, `camposFaltantes` |
 | `POST /api/suri/cliente/salvar` | 4 | Cadastra ou atualiza o cliente. Mescla com o cadastro existente e completa o endereço via ViaCEP. |
 | `POST /api/suri/horarios` | 5–6 | `{periodo, dataInicial?, dias?, maxOpcoes?}` → `message` ("Encontrei N horários") e `data.opcoes` (até `maxOpcoes`) |
-| `POST /api/suri/agendar` | 7–8 | `{data, horario, cliente{...}, videoconferencia?, observacao?}` → confirmação pronta |
+| `POST /api/suri/agendar` | 7–8 | `{data, horario, cliente{...}, numeroPedido?, videoconferencia?, observacao?}` → confirmação pronta |
 | `POST /api/suri/agendamento/proximo` | Complementar | `{documento}` → próximo agendamento futuro e `mensagemAgendamento` pronta |
 | `POST /api/suri/nota-fiscal` | Complementar | `{documento}` → links das notas fiscais (`nota1_link`…) e `texto` pronto |
 | `POST /api/suri/boletos` | Complementar | `{documento, qtdBoletos?}` → links dos boletos em aberto (`boleto1_link`…) e `texto` pronto |

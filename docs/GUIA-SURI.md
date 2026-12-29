@@ -274,6 +274,7 @@ Body:
 ```json
 {
   "horarioEscolhido": "@User.Variables.horario_escolhido",
+  "numeroPedido": "@User.Variables.numero_pedido",
   "cliente": {
     "cpf": "@User.IdentificationDocument",
     "nome": "@User.Name",
@@ -290,6 +291,7 @@ Body:
 > `horarioEscolhido` é o valor único da opção ("06/11 (Sexta) 08:40"); a API separa data e horário antes de enviar ao GFSIS. Se preferir, ainda é possível enviar `data` e `horario` separados. Quando `horarioEscolhido` vem preenchido, ele tem prioridade. Valor ilegível → `DATA_INVALIDA` ou `HORARIO_INVALIDO`: busque os horários novamente.
 
 - Só `data`, `horario` e `cliente.cpf` são obrigatórios. O que faltar (nome, e-mail, endereço) é completado com o cadastro do GFSIS e o ViaCEP.
+- `numeroPedido` (opcional): pedido **já enviado para a AR Única**. Com ele a API chama `POST /AgendamentoTriagem`, sempre por videoconferência, e a mesma chamada **reagenda** se o pedido já tiver horário. Sem ele, usa o `POST /Agendamento` de sempre. Limpe a variável ao iniciar um novo atendimento para não reaproveitar um pedido antigo.
 - `videoconferencia` tem padrão `true` (mockup: "Local: Online (link será enviado por e-mail)").
 - `identificadorPontoAtendimento` é opcional e sobrescreve o ponto padrão.
 - Pode reenviar sem medo: se o cliente já tiver **o mesmo** agendamento, a resposta é `JA_AGENDADO` e nada é duplicado.
@@ -325,6 +327,8 @@ Resposta (sucesso):
 | `HORARIO_INDISPONIVEL` | Envie `message` e volte à etapa 5 (`data.reconsultar = true`) |
 | `EMAIL_OBRIGATORIO`, `NOME_OBRIGATORIO`, `ENDERECO_INCOMPLETO`, `ENDERECO_INVALIDO` | Pergunte o dado (veja `data.camposFaltantes`), chame a etapa 4 e tente de novo |
 | `CPF_INVALIDO` | Peça o CPF de novo |
+| `PEDIDO_INVALIDO`, `PEDIDO_NAO_ENCONTRADO` | Peça o número do pedido de novo |
+| `PEDIDO_SEM_AR_UNICA` | Envie `message` e transfira para um atendente |
 | `DATA_INVALIDA`, `HORARIO_INVALIDO` | Volte à etapa 5 |
 | `GFSIS_INDISPONIVEL`, `GFSIS_ERRO_AGENDAMENTO`, `PONTO_NAO_ENCONTRADO` | Envie `message` e transfira para um atendente |
 

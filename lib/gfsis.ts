@@ -5,7 +5,8 @@
  *   com deduplicação de autenticações concorrentes (uma única Promise).
  * - Em 401: reautentica uma vez e repete a chamada.
  * - Retry 1x em 5xx/timeout/erro de rede, apenas se ainda houver orçamento
- *   e apenas quando `retry` estiver habilitado (desligado para POST /Agendamento).
+ *   e apenas quando `retry` estiver habilitado (desligado para POST /Agendamento
+ *   e POST /AgendamentoTriagem).
  * - Parsers tolerantes: a documentação do GFSIS traz exemplos divergentes
  *   (ex.: `token`/`accessToken`, `horariosDisponiveis`/`listaHorarios`,
  *   `idAgendamento`/`id`, datas yyyy-MM-dd ou dd/MM/yyyy).
@@ -94,6 +95,8 @@ const RE_CLIENTE_NAO_ENCONTRADO = /cliente nao (foi )?encontrad/;
 const RE_CPF_INVALIDO = /(cpf|cnpj|documento).*invalid/;
 const RE_SEM_AGENDAMENTO = /(nao possui|nenhum) (nenhum )?agendamento|agendamento nao (foi )?encontrad/;
 const RE_PONTO_NAO_ENCONTRADO = /ponto de atendimento nao (foi )?encontrad/;
+// Textos presumidos: confirmar com as mensagens reais do POST /AgendamentoTriagem.
+const RE_PEDIDO_SEM_AR_UNICA = /nao .*ar unica|ar unica.* nao /;
 const RE_SEM_HORARIOS = /nenhum horario|sem horario/;
 const RE_HORARIO_INDISPONIVEL = /(horario|data).*(indisponivel|nao (esta )?disponivel|ocupad)|ja existe agendamento/;
 
@@ -557,6 +560,46 @@ export type CriarAgendamentoResult =
   | { status: "ponto_nao_encontrado"; mensagem: string; text: string }
   | { status: "invalido"; httpStatus: number; mensagem: string; erros: GfsisErroItem[]; text: string };
 
+export interface AgendamentoTriagemPayload extends AgendamentoPayload {
+  /**
+   * Número do pedido já enviado para a AR Única.
+   * ATENÇÃO: nome do campo presumido (mesmo padrão do ConsultaPedidoVendaLTS).
+   * Confirmar com o JSON de exemplo do GFSIS antes de publicar.
+   */
+  identificadorPedido: number;
+}
+
+export type CriarAgendamentoTriagemResult =
+  | CriarAgendamentoResult
+  | { status: "pedido_nao_enviado"; mensagem: string; httpStatus: number; text: string }
+  | { status: "pedido_nao_encontrado"; mensagem: string };
+
+/**
+ * POST /AgendamentoTriagem — agenda (ou reagenda, sem duplicar) a videoconferência
+ * de um pedido já enviado para a AR Única. Sem retry automático.
+ */
+export async function criarAgendamentoTriagem(
+  payload: AgendamentoTriagemPayload,
+  budget: Budget,
+  timeoutMs?: number,
+): Promise<CriarAgendamentoTriagemResult> {
+  const res = await gfsisRequest("POST", "AgendamentoTriagem", { body: payload, budget, retry: false, timeoutMs });
+  const falhou =
+    res.status >= 300 ||
+    erroNegocio(res.data) !== "" ||
+    (isRecord(res.data) && (res.data.erro === true || res.data.success === false || Array.isArray(res.data.erros)));
+  // Resposta de sucesso segue a mesma interpretação do /Agendamento.
+  if (!falhou) return interpretarAgendamento(res, payload);
+
+  const erros = parseGfsisErrors(res.data, res.text);
+  const mensagem = erros[0]?.mensagem ?? "";
+  const texto = erroNegocio(res.data) || semAcento(mensagem);
+  if (RE_PEDIDO_SEM_AR_UNICA.test(texto)) return { status: "pedido_nao_enviado", mensagem, httpStatus: res.status, text: res.text };
+  if (RE_PEDIDO_NAO_ENCONTRADO.test(texto)) return { status: "pedido_nao_encontrado", mensagem };
+  const r = interpretarAgendamento(res, payload);
+  return r.status === "criado" ? { status: "invalido", httpStatus: res.status, mensagem, erros, text: res.text } : r;
+}
+
 /**
  * POST /Agendamento — SEM retry automático (não idempotente).
  * Timeout/5xx propagam como GfsisError para a rota verificar via
@@ -568,6 +611,10 @@ export async function criarAgendamento(
   timeoutMs?: number,
 ): Promise<CriarAgendamentoResult> {
   const res = await gfsisRequest("POST", "Agendamento", { body: payload, budget, retry: false, timeoutMs });
+  return interpretarAgendamento(res, payload);
+}
+
+function interpretarAgendamento(res: GfsisResponse, payload: AgendamentoPayload): CriarAgendamentoResult {
   const erros = parseGfsisErrors(res.data, res.text);
   const mensagem = erros[0]?.mensagem ?? "";
   const negocio = erroNegocio(res.data);
@@ -792,6 +839,7 @@ export type SituacaoPedidoResult =
 export async function consultarSituacaoPedido(
   params: { identificadorPedido: number; identificadorUnidade: number; considerarPedidosInternos?: boolean },
   budget: Budget,
+  opts: { timeoutMs?: number; retry?: boolean } = {},
 ): Promise<SituacaoPedidoResult> {
   const res = await gfsisRequest("GET", "ConsultaPedidoVendaLTS", {
     query: {
@@ -801,6 +849,7 @@ export async function consultarSituacaoPedido(
         params.considerarPedidosInternos === undefined ? undefined : String(params.considerarPedidosInternos),
     },
     budget,
+    ...opts,
   });
   const negocio = erroNegocio(res.data);
   const cod = respostaCodigo(res.data);

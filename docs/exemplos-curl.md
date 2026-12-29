@@ -78,6 +78,19 @@ curl -s -X POST "$BASE_URL/api/suri/agendar" \
   }'
 ```
 
+Videoconferência de um pedido já enviado para a AR Única (agenda ou reagenda):
+
+```bash
+curl -s -X POST "$BASE_URL/api/suri/agendar" \
+  -H "x-api-key: $SURI_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "numeroPedido": "12345",
+    "horarioEscolhido": "16/09 (Quarta) 09:00",
+    "cliente": { "cpf": "52998224725" }
+  }'
+```
+
 ## Etapa 3 com CNPJ
 
 O campo `documento` aceita CPF ou CNPJ (também valem `cpf` ou `cnpj`):

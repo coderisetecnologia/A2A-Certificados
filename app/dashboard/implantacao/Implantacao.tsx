@@ -251,10 +251,11 @@ export function Implantacao({
       id: "agendar",
       titulo: "Criar o agendamento (etapas 7–8)",
       resumo:
-        "Só horarioEscolhido (ou data + horario separados) e cliente.cpf são obrigatórios. O que faltar é completado com o cadastro do GFSIS e o ViaCEP. Pode reenviar sem medo: se o mesmo agendamento já existir, a resposta é JA_AGENDADO e nada é duplicado.",
+        "Só horarioEscolhido (ou data + horario separados) e cliente.cpf são obrigatórios. O que faltar é completado com o cadastro do GFSIS e o ViaCEP. Pode reenviar sem medo: se o mesmo agendamento já existir, a resposta é JA_AGENDADO e nada é duplicado. Envie numeroPedido (pedido já na AR Única) para agendar ou reagendar a videoconferência pela triagem.",
       rota: "/agendar",
       body: {
         horarioEscolhido: "@User.Variables.horario_escolhido",
+        numeroPedido: "@User.Variables.numero_pedido",
         cliente: {
           cpf: "@User.IdentificationDocument",
           nome: "@User.Name",
@@ -278,6 +279,8 @@ export function Implantacao({
         { code: "HORARIO_INDISPONIVEL", acao: "Enviar message e voltar para “Consultar horários” (data.reconsultar = true)." },
         { code: "EMAIL_OBRIGATORIO, NOME_OBRIGATORIO, ENDERECO_INCOMPLETO, ENDERECO_INVALIDO", acao: "Perguntar o dado (ver campos_faltantes), chamar o salvar cliente e tentar de novo." },
         { code: "CPF_INVALIDO", acao: "Pedir o CPF de novo." },
+        { code: "PEDIDO_INVALIDO, PEDIDO_NAO_ENCONTRADO", acao: "Enviar message e pedir o número do pedido de novo." },
+        { code: "PEDIDO_SEM_AR_UNICA", acao: "Enviar message e transferir para um atendente." },
         { code: "DATA_INVALIDA, HORARIO_INVALIDO", acao: "Voltar para “Consultar horários”." },
         { code: "GFSIS_INDISPONIVEL, GFSIS_ERRO_AGENDAMENTO, PONTO_NAO_ENCONTRADO", acao: "Enviar message e transferir para um atendente." },
       ],

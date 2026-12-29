@@ -275,6 +275,71 @@ describe("/agendar", () => {
   });
 });
 
+describe("/agendar com numeroPedido (triagem)", () => {
+  const body = { numeroPedido: "12345", data: "16/09/2026", horario: "09:00", videoconferencia: false, cliente: { cpf: CPF } };
+  const base = {
+    "POST /auth": authOk,
+    "GET /ConsultaPedidoVendaLTS": () => json({ identificadorPedido: 12345, situacao: "Aprovado", documentoCliente: CPF }),
+    "GET /ConsultaCliente": () => json(CLIENTE_GFSIS),
+  };
+
+  it("usa /AgendamentoTriagem, com videoconferência e número do pedido", async () => {
+    captureErrorLogs();
+    const m = mockFetch({ ...base, "POST /AgendamentoTriagem": () => json({ idAgendamento: 50 }, 201) });
+    const r = await callRoute(agendar, body);
+    expect(r.body).toMatchObject({ ok: true, code: "OK", data: { idAgendamento: "50", videoconferencia: true } });
+    expect(m.count("POST /Agendamento")).toBe(0);
+    expect(m.calls.find((c) => c.path === "/AgendamentoTriagem")!.body).toMatchObject({
+      identificadorPedido: 12345,
+      data: "2026-09-16",
+      horario: "09:00",
+      videoconferencia: true,
+      identificadorPontoAtendimento: 10,
+      cliente: { cpf: CPF },
+    });
+  });
+
+  it("pedido de outro CPF não é agendado", async () => {
+    captureErrorLogs();
+    const m = mockFetch({
+      ...base,
+      "GET /ConsultaPedidoVendaLTS": () => json({ identificadorPedido: 12345, situacao: "Aprovado", documentoCliente: "11144477735" }),
+    });
+    const r = await callRoute(agendar, body);
+    expect(r.body).toMatchObject({ ok: false, code: "PEDIDO_NAO_ENCONTRADO" });
+    expect(m.count("POST /AgendamentoTriagem")).toBe(0);
+  });
+
+  it("pedido não enviado para a AR Única", async () => {
+    captureErrorLogs();
+    mockFetch({
+      ...base,
+      "POST /AgendamentoTriagem": () => json({ status: "error", message: "Pedido não foi enviado para a AR Única" }, 500),
+    });
+    const r = await callRoute(agendar, body);
+    expect(r.body).toMatchObject({ ok: false, code: "PEDIDO_SEM_AR_UNICA" });
+  });
+
+  it("horário ocupado pelo próprio cliente → JA_AGENDADO", async () => {
+    captureErrorLogs();
+    mockFetch({
+      ...base,
+      "POST /AgendamentoTriagem": () => json({ mensagem: "Horário não disponível" }, 409),
+      "GET /ConsultaAgendamentoCliente": () => json({ id: 50, data: "2026-09-16", horario: "09:00" }),
+    });
+    const r = await callRoute(agendar, body);
+    expect(r.body).toMatchObject({ ok: true, code: "JA_AGENDADO" });
+  });
+
+  it("numeroPedido ilegível → PEDIDO_INVALIDO sem chamar o GFSIS", async () => {
+    captureErrorLogs();
+    const m = mockFetch({});
+    const r = await callRoute(agendar, { ...body, numeroPedido: "abc" });
+    expect(r.body).toMatchObject({ ok: false, code: "PEDIDO_INVALIDO" });
+    expect(m.calls).toHaveLength(0);
+  });
+});
+
 describe("/cliente/salvar", () => {
   it("completa endereço via ViaCEP e envia data no formato yyyy-MM-dd", async () => {
     captureErrorLogs();
