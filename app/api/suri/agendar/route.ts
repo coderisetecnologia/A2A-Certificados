@@ -185,6 +185,7 @@ export const POST = suriHandler("/api/suri/agendar", schema, async (input, ctx) 
   const endpoint = numeroPedido !== null ? "POST /AgendamentoTriagem" : "POST /Agendamento";
   const ponto = resolverPontoAtendimento(input.identificadorPontoAtendimento);
 
+<<<<<<< HEAD
   // 2. Idempotência (fluxo sem pedido): já existe agendamento igual?
   // Na triagem o próprio GFSIS reagenda sem duplicar, e o "próximo agendamento"
   // do CPF pode ser de outro pedido; por isso a chamada segue sempre.
@@ -204,6 +205,18 @@ export const POST = suriHandler("/api/suri/agendar", schema, async (input, ctx) 
     } catch (err) {
       if (!(err instanceof GfsisError)) throw err;
       ctx.log("agendamento.checagem_idempotencia_falhou", { kind: err.kind });
+=======
+  // 2. Idempotência: já existe agendamento igual?
+  try {
+    const proximo = await consultarProximoAgendamento(cpf, ctx.budget, { timeoutMs: 3_000, retry: false });
+    if (mesmoAgendamento(proximo, data, horario)) {
+      ctx.log("agendamento.ja_existente");
+      return success(
+        msg("agendar.ja_agendado", { data: formatDataCurta(data), horario }),
+        dadosConfirmacao({ idAgendamento: proximo?.id ?? null, data, horario, videoconferencia, emailMascarado: maskEmail(novo.email) }),
+        "JA_AGENDADO",
+      );
+>>>>>>> fe46f5a85b6e103f07b1c294951285bc5aef8b62
     }
   } else if (await pedidoDeOutroCliente(numeroPedido, cpf, input.identificadorUnidade, ctx)) {
     ctx.log("agendamento.pedido_documento_divergente");
@@ -277,8 +290,13 @@ export const POST = suriHandler("/api/suri/agendar", schema, async (input, ctx) 
         msg("agendar.horario_preenchido"),
         { reconsultar: true },
       );
+<<<<<<< HEAD
     case "pedido_nao_enviado":
       return failure("PEDIDO_SEM_AR_UNICA", msg("agendar.pedido_sem_ar_unica"), {}, {
+=======
+    case "ponto_nao_encontrado":
+      return failure("PONTO_NAO_ENCONTRADO", msg("agendar.erro"), {}, {
+>>>>>>> fe46f5a85b6e103f07b1c294951285bc5aef8b62
         step: "criar_agendamento",
         gfsisEndpoint: endpoint,
         httpStatus: r.httpStatus,
