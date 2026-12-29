@@ -273,7 +273,6 @@ export const MENSAGENS = {
     padrao: "Não consegui confirmar seu agendamento agora. Um atendente vai verificar e retornar para você.",
   },
 
-<<<<<<< HEAD
   "agendar.pedido_invalido": {
     grupo: G.agendar,
     descricao: "Número do pedido em formato inválido ao agendar.",
@@ -290,8 +289,6 @@ export const MENSAGENS = {
     padrao: "Seu pedido ainda não está liberado para agendamento. Vou encaminhar você para um atendente.",
   },
 
-=======
->>>>>>> fe46f5a85b6e103f07b1c294951285bc5aef8b62
   // ─── /agendamento/proximo ───────────────────────────────────────────────
   "proximo.encontrado": {
     grupo: G.proximo,
